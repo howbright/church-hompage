@@ -164,7 +164,7 @@ export function ClaimsPrototype() {
       if (!user) { router.replace("/claims/login"); return; }
       const { data: profile } = await supabase.schema("church").from("profiles").select("id").eq("id", user.id).maybeSingle();
       if (!profile) { await supabase.auth.signOut(); router.replace("/claims/login"); return; }
-      const { data: rows, error: claimsError } = await supabase.schema("church").from("claims").select("id, claim_number, category, amount, used_at, created_at, description, user_id, status").order("created_at", { ascending: false });
+      const { data: rows, error: claimsError } = await supabase.schema("church").from("claims").select("id, claim_number, category, amount, used_at, created_at, description, user_id, status").eq("user_id", user.id).order("created_at", { ascending: false });
       if (claimsError) {
         console.error("[claims] claims lookup failed", claimsError);
         setClaims([]);

@@ -432,18 +432,7 @@ export function ClaimsAdminPrototype() {
         const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name]));
         const mapped = mapDatabaseClaims(rows.map((row) => ({ ...row, claimant: row.user_id ? (names.get(row.user_id) ?? "이름 미등록") : "이름 미등록" })), counts);
         setAdminClaims(mapped);
-        const previewClaimIds = mapped.slice(0, 5).map((claim) => rows.find((row) => row.claim_number === claim.id)?.id).filter((id): id is string => Boolean(id));
-        if (previewClaimIds.length) {
-          const { data: previewReceipts } = await supabase.schema("church").from("claim_receipts").select("claim_id, storage_path").in("claim_id", previewClaimIds);
-          const previewEntries = await Promise.all((previewReceipts ?? []).map(async (receipt) => {
-            const { data: signed } = await supabase.storage.from("claim-receipts").createSignedUrl(receipt.storage_path, 600);
-            return signed?.signedUrl ? { claimId: receipt.claim_id, url: signed.signedUrl } : null;
-          }));
-          const previews: Record<string, string[]> = {};
-          for (const entry of previewEntries) if (entry) previews[entry.claimId] = [...(previews[entry.claimId] ?? []), entry.url];
-          const claimNumberById = new Map(rows.map((row) => [row.id, row.claim_number]));
-          setAdminReceiptPreviewUrls(Object.fromEntries(Object.entries(previews).map(([claimId, urls]) => [claimNumberById.get(claimId) ?? claimId, urls.slice(0, 3)])));
-        }
+        setAdminReceiptPreviewUrls({});
         setNotes((current) => ({ ...current, ...Object.fromEntries(rows.map((row) => [row.claim_number, row.accounting_memo ?? ""])) }));
         setStatuses(Object.fromEntries(mapped.map((claim) => [claim.id, claim.status])) as Record<string, ClaimStatus>);
       }

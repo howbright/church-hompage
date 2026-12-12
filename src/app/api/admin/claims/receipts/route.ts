@@ -32,13 +32,18 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ error: "청구를 찾을 수 없습니다." }, { status: 404 });
     }
-    const { data: receipts, error } = await admin.schema("church").from("claim_receipts").select("original_file_name, storage_path").eq("claim_id", claim.id);
+    const { data: receipts, error } = await admin.schema("church").from("claim_receipts").select("original_file_name, storage_path, mime_type").eq("claim_id", claim.id);
     if (error) return NextResponse.json({ error: "증빙 정보를 불러오지 못했습니다." }, { status: 502 });
-    const signed = await Promise.all((receipts ?? []).map(async (receipt) => {
-      const { data } = await admin.storage.from("claim-receipts").createSignedUrl(receipt.storage_path, 600);
-      return data?.signedUrl ? { name: receipt.original_file_name, url: data.signedUrl } : null;
+    const files = await Promise.all((receipts ?? []).map(async (receipt) => {
+      const { data, error: downloadError } = await admin.storage.from("claim-receipts").download(receipt.storage_path);
+      if (downloadError || !data) {
+        console.error("[admin/claims/receipts] storage download failed", { claimNumber, path: receipt.storage_path, error: downloadError?.message });
+        return null;
+      }
+      const bytes = Buffer.from(await data.arrayBuffer()).toString("base64");
+      return { name: receipt.original_file_name, url: `data:${receipt.mime_type || "image/jpeg"};base64,${bytes}` };
     }));
-    return NextResponse.json({ ok: true, receipts: signed.filter(Boolean) });
+    return NextResponse.json({ ok: true, receipts: files.filter(Boolean) });
   } catch (error) {
     console.error("[admin/claims/receipts]", error);
     return NextResponse.json({ error: "증빙 이미지를 불러오는 중 오류가 발생했습니다." }, { status: 500 });

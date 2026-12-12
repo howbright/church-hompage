@@ -24,7 +24,8 @@ export async function POST(request: Request) {
       const match = (candidates ?? []).find((candidate) => String(candidate.claim_number).replace(/\s+/g, "").toUpperCase() === normalized);
       if (match) claim = { id: match.id };
     }
-    if (!claim) {
+    const resolvedClaimId = claim?.id ?? claimId;
+    if (!resolvedClaimId) {
       console.error("[admin/claims/receipts] claim lookup failed", {
         claimNumber,
         claimId,
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ error: "청구를 찾을 수 없습니다." }, { status: 404 });
     }
-    const { data: receipts, error } = await admin.schema("church").from("claim_receipts").select("original_file_name, storage_path, mime_type").eq("claim_id", claim.id);
+    const { data: receipts, error } = await admin.schema("church").from("claim_receipts").select("original_file_name, storage_path, mime_type").eq("claim_id", resolvedClaimId);
     if (error) return NextResponse.json({ error: "증빙 정보를 불러오지 못했습니다." }, { status: 502 });
     const files = await Promise.all((receipts ?? []).map(async (receipt) => {
       const { data, error: downloadError } = await admin.storage.from("claim-receipts").download(receipt.storage_path);
